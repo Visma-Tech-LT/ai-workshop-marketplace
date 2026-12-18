@@ -14,29 +14,43 @@ The rubric is in [references/levels.md](references/levels.md) — it is the sour
 do not reword or extend it. How each rubric skill shows up in Claude Code is in
 [references/claude-code-signals.md](references/claude-code-signals.md).
 
+## Requirements
+
+- Claude Code (`claude` CLI) on PATH and signed in.
+- PowerShell: on Windows the built-in Windows PowerShell 5.1 or PowerShell 7; on macOS/Linux PowerShell 7 (`pwsh`).
+- Internet access (the changelog is fetched in step 4).
+
+First time on a machine, run `/sdw:ai-maturity-doctor` first.
+
 ## Steps
 
-### 1. Get the insights report
+### 1. Check the requirements
 
-If the person attached or named a report, use that and skip to reading it.
+Check quickly: `pwsh -NoProfile -Command '$PSVersionTable.PSVersion.ToString()'` works (on Windows
+`powershell -NoProfile -Command '$PSVersionTable.PSVersion.ToString()'` is enough), and
+`claude auth status` reports `"loggedIn": true`. If any requirement is missing, stop, tell the
+person which one, and tell them to run `/sdw:ai-maturity-doctor`. Do not try to fix it here.
 
-Otherwise generate a fresh one: run `claude -p "/insights"` with Bash (timeout 600000 ms;
-it takes a few minutes). It prints the path of the new `report-<date>.html` and updates
-`~/.claude/usage-data/report.html`. Read the printed path. If the command fails or prints
-no path, fall back to `~/.claude/usage-data/report.html` when its date (file name of the
-newest `report-*.html`, else mtime) is within 30 days and say so in Data notes; otherwise
-stop and report the command's error.
+### 2. Get the insights report
+
+Run `pwsh -NoProfile -File "${CLAUDE_SKILL_DIR}/scripts/get-insights-report.ps1" [<report the person named>]`
+when `pwsh` exists; on Windows add `-ExecutionPolicy Bypass` (after `-NoProfile`), and use `powershell`
+in place of `pwsh` when `pwsh` is not installed
+(Bash timeout 600000 ms; a fresh report takes about a minute or more). Read the file
+on the `REPORT=` line. If `SOURCE=fallback`, no fresh report could be generated: note the
+`REPORT_DATE=` and the error printed on stderr in Data notes. If the script exits 1, stop
+and report its stderr.
 
 Read every section, not just the summary. Most weight goes to **How You Use Claude Code**,
 **Top Tools Used**, **Multi-Clauding (Parallel Sessions)**, **Impressive Things You Did**
 and **User Response Time Distribution**.
 
 Use the number of `session-meta` files as the session denominator and quote the report's
-own counts as the report states them. For exact counts, aggregate `~/.claude/usage-data/session-meta/*.json` (sessions, total
+own counts as the report states them. For exact counts, aggregate `<USAGE_DIR>/session-meta/*.json` (sessions, total
 `tool_counts` per tool, share of sessions with `uses_task_agent` / `uses_mcp`,
-`user_interruptions`, `git_commits`) and `facets/*.json` (`session_type`, `outcome`).
+`user_interruptions`, `git_commits`) and `<USAGE_DIR>/facets/*.json` (`session_type`, `outcome`).
 
-### 2. Read the local config
+### 3. Read the local config
 
 Read keys, never secret values — skip the values of `env`, MCP `headers`/`env`, anything
 that looks like a token, and command strings that reference secret stores (e.g. `op read`).
@@ -56,19 +70,19 @@ Key names may be cited.
 Installed is not used: config supports a level only when the report or session data
 shows it in action.
 
-### 3. Check the Claude Code version and changelog
+### 4. Check the Claude Code version and changelog
 
 Run `claude --version`. Fetch
 `https://raw.githubusercontent.com/anthropics/claude-code/main/CHANGELOG.md` and read every
 entry newer than the baseline version in `references/claude-code-signals.md`. Pick out
 entries that change how autonomy, permissions, parallel agents, orchestration, hooks,
-skills or quality gates work, and use them in steps 4 and 5 as if they were rows of the
+skills or quality gates work, and use them in steps 5 and 6 as if they were rows of the
 signals table — label them "new since <baseline>".
 
 If the installed version is older than the latest changelog entry, note it: outdated tooling
 is itself a gap. If the fetch fails, say so in the output and continue with the baseline.
 
-### 4. Decide
+### 5. Decide
 
 1. Workflow type first (signals table, "HITL vs HOTL"). When config and report disagree,
    the report wins and you say why.
@@ -80,7 +94,7 @@ is itself a gap. If the fetch fails, say so in the output and continue with the 
 4. Where the evidence cannot separate two levels, give the lower one and name the missing
    evidence. Do not guess facts the data cannot show (e.g. IDE vs CLI use); ask the person.
 
-### 5. Report
+### 6. Report
 
 Reply in English, in the terminal, in exactly these sections:
 
@@ -96,7 +110,7 @@ evidence that shows it; then the rubric skills for the next level that are missi
 
 **Recommended Next Steps:** 3–5 concrete actions to close those gaps, using Claude Code
 features that exist in the installed version (cite "new since <baseline>" features from
-step 3 where they help). Each step names the feature or command to try. If step 3 found
+step 4 where they help). Each step names the feature or command to try. If step 4 found
 no newer features, say so in Data notes, not here.
 
 **Data notes:** report date and period, Claude Code version (installed vs latest),
